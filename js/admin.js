@@ -63,88 +63,137 @@ const REVIEWS_STORAGE_KEY = STORAGE_KEYS.reviews;
 const ADMIN_AUTH_KEY = STORAGE_KEYS.adminAuth;
 
 // ============ ADMIN AUTHENTICATION ============
-const DEFAULT_ADMIN_CREDENTIALS = {
-    email: 'admin@hajifurniture.com',
-    password: 'admin123'
-};
+// Sign-in is handled by Firebase Authentication, so no password is kept in this code.
+// What an admin may read or change is enforced by database.rules.json, not by this page.
+let currentAdmin = null;
+let adminPanelStarted = false;
 
-// Load saved credentials from localStorage, fallback to defaults
-function getAdminCredentials() {
-    const saved = localStorage.getItem('eidFurnitureAdminCredentials');
-    if (saved) {
-        try { return JSON.parse(saved); } catch(e) {}
+function setLoginMessage(message, isError = true) {
+    const box = document.getElementById('loginError');
+    box.querySelector('span').textContent = message;
+    box.querySelector('i').className = isError ? 'fas fa-exclamation-circle' : 'fas fa-check-circle';
+    box.setAttribute('role', 'alert');
+    box.style.display = message ? 'flex' : 'none';
+}
+
+function showLoginOverlay(show) {
+    document.getElementById('adminLoginOverlay').style.display = show ? 'flex' : 'none';
+    document.body.style.overflow = show ? 'hidden' : 'auto';
+}
+
+function authErrorMessage(error) {
+    switch (error && error.code) {
+        case 'auth/too-many-requests':
+            return 'Too many attempts. Please wait a few minutes and try again.';
+        case 'auth/network-request-failed':
+            return 'No connection. Please check your internet and try again.';
+        case 'auth/operation-not-allowed':
+        case 'auth/configuration-not-found':
+            return 'Admin sign-in is not switched on in Firebase yet.';
+        case 'auth/weak-password':
+            return 'Please choose a stronger password.';
+        default:
+            return 'Invalid email or password';
     }
-    return { ...DEFAULT_ADMIN_CREDENTIALS };
 }
 
-function saveAdminCredentials(creds) {
-    localStorage.setItem('eidFurnitureAdminCredentials', JSON.stringify(creds));
-}
-
-// Mutable credentials object
-let ADMIN_CREDENTIALS = getAdminCredentials();
-
-// Check admin authentication
-function checkAdminAuth() {
-    const isAuthenticated = sessionStorage.getItem(ADMIN_AUTH_KEY) || localStorage.getItem(ADMIN_AUTH_KEY);
-    const loginOverlay = document.getElementById('adminLoginOverlay');
-    
-    if (!isAuthenticated) {
-        loginOverlay.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-    } else {
-        loginOverlay.style.display = 'none';
-        document.body.style.overflow = 'auto';
+// Only the admin account can read this path (see database.rules.json)
+async function isAdminAccount() {
+    try {
+        await firebase.database().ref('adminCheck').once('value');
+        return true;
+    } catch (error) {
+        if (/permission[_ ]denied/i.test(`${error.code} ${error.message}`)) return false;
+        throw error;
     }
 }
 
-// Handle admin login
 function setupAdminLogin() {
-    const loginForm = document.getElementById('adminLoginForm');
-    if (!loginForm) return;
-    
-    loginForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        
-        const emailInput = document.getElementById('adminEmail');
-        const passwordInput = document.getElementById('adminPassword');
-        const remember = document.getElementById('rememberAdmin').checked;
-        const errorDiv = document.getElementById('loginError');
-        
-        const email = emailInput.value.trim().toLowerCase();
-        const password = passwordInput.value;
-        
-        console.log('Login attempt:', email); // Debug log
-        
-        if (email === ADMIN_CREDENTIALS.email && password === ADMIN_CREDENTIALS.password) {
-            // Login successful
-            console.log('Login successful!');
-            if (remember) {
-                localStorage.setItem(ADMIN_AUTH_KEY, 'true');
-            } else {
-                sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
-            }
-            
-            document.getElementById('adminLoginOverlay').style.display = 'none';
-            document.body.style.overflow = 'auto';
-            errorDiv.style.display = 'none';
-            
-            // Initialize admin panel
-            initializeAdminPanel();
-        } else {
-            // Login failed
-            console.log('Login failed. Expected:', ADMIN_CREDENTIALS.email, 'Got:', email);
-            errorDiv.style.display = 'flex';
-            passwordInput.value = '';
+    // Clear what the old browser-only login left behind
+    localStorage.removeItem(ADMIN_AUTH_KEY);
+    sessionStorage.removeItem(ADMIN_AUTH_KEY);
+    localStorage.removeItem('eidFurnitureAdminCredentials');
+
+    showLoginOverlay(true);
+
+    if (typeof firebase === 'undefined' || !firebase.auth || !initializeFirebase()) {
+        setLoginMessage('Could not connect to the sign-in service. Please check your internet and reload.');
+        return;
+    }
+
+    const auth = firebase.auth();
+    const form = document.getElementById('adminLoginForm');
+    const passwordInput = document.getElementById('adminPassword');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    auth.onAuthStateChanged(async (user) => {
+        if (!user) {
+            // Reload after signing out so no admin data stays on screen
+            if (adminPanelStarted) window.location.reload();
+            return;
         }
+        try {
+            if (!(await isAdminAccount())) {
+                await auth.signOut();
+                setLoginMessage('This account does not have admin access.');
+                return;
+            }
+        } catch (error) {
+            console.error('Admin check failed:', error);
+            setLoginMessage('Could not reach the database. Please reload and try again.');
+            return;
+        }
+        currentAdmin = user;
+        setLoginMessage('');
+        showLoginOverlay(false);
+        if (!adminPanelStarted) {
+            adminPanelStarted = true;
+            initializeAdminPanel();
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('adminEmail').value.trim();
+        const remember = document.getElementById('rememberAdmin').checked;
+        const { LOCAL, SESSION } = firebase.auth.Auth.Persistence;
+
+        setLoginMessage('');
+        submitBtn.disabled = true;
+        try {
+            await auth.setPersistence(remember ? LOCAL : SESSION);
+            await auth.signInWithEmailAndPassword(email, passwordInput.value);
+        } catch (error) {
+            setLoginMessage(authErrorMessage(error));
+        } finally {
+            passwordInput.value = '';
+            submitBtn.disabled = false;
+        }
+    });
+
+    document.getElementById('adminForgotPassword').addEventListener('click', async () => {
+        const email = document.getElementById('adminEmail').value.trim();
+        if (!email) {
+            setLoginMessage('Type your email address first, then press Forgot password.');
+            return;
+        }
+        try {
+            await auth.sendPasswordResetEmail(email);
+        } catch (error) {
+            if (error.code !== 'auth/user-not-found') {
+                setLoginMessage(error.code === 'auth/invalid-email'
+                    ? 'Please enter a valid email address.' : authErrorMessage(error));
+                return;
+            }
+        }
+        // Same answer either way, so the page does not reveal which emails exist
+        setLoginMessage('If that is the admin email, a reset link has been sent.', false);
     });
 }
 
 // Logout admin
-function logoutAdmin() {
-    localStorage.removeItem(ADMIN_AUTH_KEY);
-    sessionStorage.removeItem(ADMIN_AUTH_KEY);
-    window.location.reload();
+async function logoutAdmin() {
+    await firebase.auth().signOut();
 }
 
 // Navigate to section (used by profile dropdown)
@@ -179,16 +228,9 @@ function initProfileHandlers() {
             e.preventDefault();
             const name = document.getElementById('adminFullName').value.trim();
             const phone = document.getElementById('adminPhone').value.trim();
-            const email = document.getElementById('adminProfileEmail').value.trim();
             
             // Save profile to localStorage
             localStorage.setItem('eidFurnitureAdminProfile', JSON.stringify({ name, phone }));
-            
-            // Save email to credentials
-            if (email && email !== ADMIN_CREDENTIALS.email) {
-                ADMIN_CREDENTIALS.email = email;
-                saveAdminCredentials(ADMIN_CREDENTIALS);
-            }
             
             // Update header
             const nameEl = document.querySelector('.admin-profile .name');
@@ -199,19 +241,14 @@ function initProfileHandlers() {
     }
     
     if (passwordForm) {
-        passwordForm.addEventListener('submit', (e) => {
+        passwordForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const current = document.getElementById('currentPassword').value;
             const newPass = document.getElementById('newPassword').value;
             const confirm = document.getElementById('confirmPassword').value;
             
-            if (current !== ADMIN_CREDENTIALS.password) {
-                showAdminToast('Current password is incorrect', 'error');
-                return;
-            }
-            
-            if (newPass.length < 6) {
-                showAdminToast('New password must be at least 6 characters', 'error');
+            if (newPass.length < 8) {
+                showAdminToast('New password must be at least 8 characters', 'error');
                 return;
             }
             
@@ -220,11 +257,22 @@ function initProfileHandlers() {
                 return;
             }
             
-            // Save new password
-            ADMIN_CREDENTIALS.password = newPass;
-            saveAdminCredentials(ADMIN_CREDENTIALS);
-            showAdminToast('Password updated successfully!', 'success');
-            passwordForm.reset();
+            try {
+                const credential = firebase.auth.EmailAuthProvider.credential(currentAdmin.email, current);
+                await currentAdmin.reauthenticateWithCredential(credential);
+            } catch (error) {
+                const message = authErrorMessage(error);
+                showAdminToast(message === 'Invalid email or password' ? 'Current password is incorrect' : message, 'error');
+                return;
+            }
+            try {
+                await currentAdmin.updatePassword(newPass);
+                showAdminToast('Password updated successfully!', 'success');
+                passwordForm.reset();
+            } catch (error) {
+                console.error('Password update failed:', error.code);
+                showAdminToast('Password was not changed. ' + (error.code === 'auth/weak-password' ? authErrorMessage(error) : 'Please try again.'), 'error');
+            }
         });
     }
     
@@ -241,9 +289,9 @@ function initProfileHandlers() {
         const phoneInput = document.getElementById('adminPhone');
         if (phoneInput) phoneInput.value = savedProfile.phone;
     }
-    // Load saved email from credentials
-    const profileEmailInput = document.getElementById('adminProfileEmail');
-    if (profileEmailInput) profileEmailInput.value = ADMIN_CREDENTIALS.email;
+    // Show the signed-in admin's email
+    document.getElementById('adminProfileEmail').value = currentAdmin.email;
+    document.getElementById('adminProfileEmailText').textContent = currentAdmin.email;
 }
 
 // ============ PRODUCTS MANAGEMENT ============
@@ -400,19 +448,8 @@ let messages = getMessages();
 
 // Initialize Admin Panel on page load
 document.addEventListener('DOMContentLoaded', () => {
-    // Setup login form handler first
+    // The panel starts only after a successful admin sign-in
     setupAdminLogin();
-    
-    // Check admin authentication
-    checkAdminAuth();
-    
-    // Always initialize sidebar for mobile reliability
-    initSidebar();
-    // Only initialize full admin panel if authenticated
-    const isAuthenticated = sessionStorage.getItem(ADMIN_AUTH_KEY) || localStorage.getItem(ADMIN_AUTH_KEY);
-    if (isAuthenticated) {
-        initializeAdminPanel();
-    }
 });
 
 // Initialize all admin panel components
@@ -527,7 +564,6 @@ function setupFirebaseListeners() {
             localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(msgs));
             messages = msgs;
             loadMessages();
-            updateUnreadCount();
         });
     }
     
@@ -552,7 +588,7 @@ async function syncFromFirebase() {
         if (products && products.length > 0) {
             adminProducts = products;
             localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products));
-        } else {
+        } else if (products) {
             // If Firebase is empty, push local data to Firebase
             await window.FirebaseProducts.setAll(adminProducts);
         }
@@ -1381,22 +1417,22 @@ function editProduct(id) {
 
 // Delete Product - with Firebase sync
 async function deleteProductAdmin(id) {
+    if (!useFirebase) {
+        showAdminToast('Not connected to the database, so nothing was changed. Please reload and try again.', 'error');
+        return;
+    }
     if (!confirm('Are you sure you want to delete this product?')) return;
     
-    const index = adminProducts.findIndex(p => p.id === id);
-    if (index !== -1) {
-        adminProducts.splice(index, 1);
-        
-        // Save to localStorage
-        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(adminProducts));
-        
-        // Sync to Firebase
-        if (useFirebase && window.FirebaseProducts) {
-            await window.FirebaseProducts.delete(id);
-            showAdminToast('Product deleted and synced!', 'success');
-        } else {
-            showAdminToast('Product deleted!', 'success');
+    if (adminProducts.some(p => p.id === id)) {
+        // Delete from Firebase first, so a refused delete is not reported as done
+        if (!(await window.FirebaseProducts.delete(id))) {
+            showAdminToast('Product was not deleted. Please sign in again and retry.', 'error');
+            return;
         }
+        
+        adminProducts = adminProducts.filter(p => p.id !== id);
+        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(adminProducts));
+        showAdminToast('Product deleted and synced!', 'success');
         
         loadProducts();
         loadDashboard();
@@ -1556,7 +1592,10 @@ function clearImagePreviews() {
 
 // Save Product (Add or Update) - with Firebase sync
 async function saveProduct() {
-        console.log('saveProduct called');
+    if (!useFirebase) {
+        showAdminToast('Not connected to the database, so nothing was changed. Please reload and try again.', 'error');
+        return;
+    }
     console.log('🔵 saveProduct() called!');
     
     const form = document.getElementById('productForm');
@@ -1621,6 +1660,9 @@ async function saveProduct() {
         badge: document.getElementById('productBadge').value.trim(),
     };
     
+    // Firebase refuses undefined values
+    Object.keys(formData).forEach(key => formData[key] === undefined && delete formData[key]);
+    
     console.log('✅ Validation passed!');
     
     let savedProduct = null;
@@ -1629,8 +1671,9 @@ async function saveProduct() {
         // Update existing product
         const index = adminProducts.findIndex(p => p.id === parseInt(editingId));
         if (index !== -1) {
+            const previousProduct = adminProducts[index];
             const updatedProduct = { 
-                ...adminProducts[index], 
+                ...previousProduct, 
                 ...formData 
             };
             adminProducts[index] = updatedProduct;
@@ -1638,7 +1681,11 @@ async function saveProduct() {
             
             // Sync to Firebase
             if (useFirebase && window.FirebaseProducts) {
-                await window.FirebaseProducts.update(parseInt(editingId), updatedProduct);
+                if (!(await window.FirebaseProducts.update(parseInt(editingId), updatedProduct))) {
+                    adminProducts = adminProducts.map(p => p.id === previousProduct.id ? previousProduct : p);
+                    showAdminToast('Product was not saved. Please sign in again and retry.', 'error');
+                    return;
+                }
             }
         }
         delete form.dataset.editingId;
@@ -1659,7 +1706,11 @@ async function saveProduct() {
         
         // Sync to Firebase
         if (useFirebase && window.FirebaseProducts) {
-            await window.FirebaseProducts.add(newProduct);
+            if (!(await window.FirebaseProducts.add(newProduct))) {
+                adminProducts = adminProducts.filter(p => p.id !== newProduct.id);
+                showAdminToast('Product was not saved. Please sign in again and retry.', 'error');
+                return;
+            }
         }
     }
     

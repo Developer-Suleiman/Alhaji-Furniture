@@ -171,20 +171,9 @@ function handleLogin(e) {
     const password = document.getElementById('loginPassword').value;
     const rememberMe = document.getElementById('rememberMe').checked;
 
-    // Check if admin credentials
-    if (email === 'admin@hajifurniture.com' && password === 'admin123') {
-        // Admin login - redirect to admin panel
-        if (rememberMe) {
-            localStorage.setItem('eidFurnitureAdminAuth', 'true');
-        } else {
-            sessionStorage.setItem('eidFurnitureAdminAuth', 'true');
-        }
-        
-        // Close modal
-        bootstrap.Modal.getInstance(document.getElementById('loginModal')).hide();
-        
-        // Show message and redirect
-        showToast('Welcome Admin! Redirecting to Admin Panel...', 'success');
+    // The admin signs in on the admin page, so send them there (no password is checked here)
+    if (email === 'admin@hajifurniture.com') {
+        showToast('Opening the Admin Panel. Please sign in there.', 'success');
         setTimeout(() => {
             window.location.href = 'admin.html';
         }, 1000);

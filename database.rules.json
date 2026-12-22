@@ -1,0 +1,26 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "products": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'"
+    },
+    "orders": {
+      ".read": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'",
+      ".write": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'"
+    },
+    "customers": {
+      ".read": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'",
+      ".write": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'"
+    },
+    "messages": {
+      ".read": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'",
+      ".write": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'"
+    },
+    "adminCheck": {
+      ".read": "auth != null && auth.uid === 'UrO15B3MtENoKkTGeenEZuVM8lG3'",
+      ".write": false
+    }
+  }
+}

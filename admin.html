@@ -43,6 +43,7 @@
                 <button type="submit" class="btn btn-primary w-100">
                     <i class="fas fa-sign-in-alt"></i> Login
                 </button>
+                <button type="button" class="btn btn-link w-100 mt-2" id="adminForgotPassword" style="color: #e6c98f;">Forgot password?</button>
                 <div class="login-error" id="loginError" style="display: none;">
                     <i class="fas fa-exclamation-circle"></i>
                     <span>Invalid email or password</span>
@@ -50,9 +51,6 @@
             </form>
             <div class="login-footer">
                 <a href="index.html"><i class="fas fa-arrow-left"></i> Back to Website</a>
-            </div>
-            <div class="demo-credentials">
-                <small>Demo: admin@hajifurniture.com / admin123</small>
             </div>
         </div>
     </div>
@@ -516,7 +514,7 @@
                                 <img src="https://ui-avatars.com/api/?name=Admin&background=c9a66b&color=1a1a2e&size=150" alt="Admin" id="adminAvatarPreview" style="border-radius: 50%; width: 150px; height: 150px;">
                             </div>
                             <h4>Administrator</h4>
-                            <p class="text-muted">admin@hajifurniture.com</p>
+                            <p class="text-muted" id="adminProfileEmailText"></p>
                             <span class="badge bg-success">Active</span>
                         </div>
                     </div>
@@ -535,7 +533,7 @@
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label">Email</label>
-                                        <input type="email" class="form-control" id="adminProfileEmail" value="admin@hajifurniture.com">
+                                        <input type="email" class="form-control" id="adminProfileEmail" readonly>
                                     </div>
                                 </div>
                                 <div class="row mb-3">
@@ -737,6 +735,7 @@
 
     <!-- Firebase SDK (for real-time sync) -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -746,14 +745,6 @@
     <script src="js/firebase-config.js?v=3.0"></script>
     
     <!-- Admin Panel JS -->
-    <script src="js/admin.js?v=3.0"></script>
-    <script>
-        // Initialize admin panel (includes Firebase sync and CRUD setup)
-        window.addEventListener('DOMContentLoaded', () => {
-            if (typeof initializeAdminPanel === 'function') {
-                initializeAdminPanel();
-            }
-        });
-    </script>
+    <script src="js/admin.js?v=4.0"></script>
 </body>
 </html>
