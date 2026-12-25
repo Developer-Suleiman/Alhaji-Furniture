@@ -224,7 +224,7 @@ const translations = {
         // About Section
         'about.subtitle': 'من نحن',
         'about.title': 'نحول الأحلام إلى حقيقة منذ 1998',
-        'about.description': 'في أثاث عيد، نؤمن بأن كل قطعة أثاث تحكي قصة. حرفيونا المهرة يجمعون بين التقنيات التقليدية والابتكار الحديث لصنع قطع خالدة تحول البيوت إلى منازل.',
+        'about.description': 'في أثاث الحاجي، نؤمن بأن كل قطعة أثاث تحكي قصة. حرفيونا المهرة يجمعون بين التقنيات التقليدية والابتكار الحديث لصنع قطع خالدة تحول البيوت إلى منازل.',
         'about.yearsExcellence': 'سنوات من التميز',
         'about.feature1': 'حرفية يدوية متميزة',
         'about.feature2': 'مواد مستدامة',
@@ -269,7 +269,7 @@ const translations = {
         'reviews.description': 'تقييمات حقيقية من عملائنا الكرام',
         'reviews.writeReview': 'اكتب تقييم',
         'reviews.noReviews': 'لا توجد تقييمات بعد',
-        'reviews.beFirst': 'كن أول من يشارك تجربته مع أثاث عيد!',
+        'reviews.beFirst': 'كن أول من يشارك تجربته مع أثاث الحاجي!',
         'reviews.basedOn': 'بناءً على',
         'reviews.reviewsText': 'تقييم',
         
@@ -310,7 +310,7 @@ const translations = {
         'footer.faq': 'الأسئلة الشائعة',
         'footer.warranty': 'الضمان',
         'footer.trackOrder': 'تتبع الطلب',
-        'footer.copyright': '© 2024 أثاث عيد - القاهرة، مصر. جميع الحقوق محفوظة.',
+        'footer.copyright': '© 2024 أثاث الحاجي - القاهرة، مصر. جميع الحقوق محفوظة.',
         
         // Cart
         'cart.title': 'سلة التسوق',
@@ -331,7 +331,7 @@ const translations = {
         'chatbot.returns': 'الإرجاع',
         'chatbot.support': 'الدعم',
         'chatbot.placeholder': 'اكتب رسالتك...',
-        'chatbot.welcome': 'مرحباً! أهلاً بك في أثاث عيد. كيف يمكنني مساعدتك اليوم؟',
+        'chatbot.welcome': 'مرحباً! أهلاً بك في أثاث الحاجي. كيف يمكنني مساعدتك اليوم؟',
         
         // Auth
         'auth.welcomeBack': 'مرحباً بعودتك!',
